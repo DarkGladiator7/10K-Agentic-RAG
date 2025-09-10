@@ -24,7 +24,7 @@ def route_question(state):
     _, vectorstore, _ = init.get_text_retriever()
     vectorstore_source_files = init.get_vector_store_files(vectorstore)
     print(vectorstore_source_files)
-    llm_router = ChatGroq(model_name="qwen-2.5-32b")
+    llm_router = ChatGroq(model="llama-3.3-70b-versatile")
     question_router = get_question_router_chain(vectorstore_source_files, llm_router)
     source = question_router.invoke({"question": question})
     print(source)
@@ -77,9 +77,64 @@ def grade_generation_v_documents_and_question(state):
     question = messages[-1].content
     
     documents = state["documents"]
+    Intermediate_message = state["Intermediate_message"]
+
+    #  Track retry count in state
+    retry_count = state.get("retry_count", 0)
+    max_retries = 2  # or 3, depending on how strict you want to be
+
+    llm = ChatOpenAI(model="gpt-4o")
+    hallucination_grader = get_hallucination_chain(llm)
+    score = hallucination_grader.invoke(
+        {"documents": documents, "generation": Intermediate_message}
+    )
+    grade = score.binary_score
+
+    # Check hallucination
+    if grade.lower() == "yes":
+        print("---DECISION: GENERATION IS GROUNDED IN DOCUMENTS---")
+        # Check question-answering
+        print("---GRADE GENERATION vs QUESTION---")
+        print(f"Question: {question}, Answer {Intermediate_message}")
+        answer_grader = get_answer_quality_chain(llm)
+        answer_score = answer_grader.invoke(
+            {"question": question, "generation": Intermediate_message}
+        )
+        answer_grade = answer_score.binary_score
+        if answer_grade.lower() == "yes":
+            print("---DECISION: GENERATION ADDRESSES QUESTION---")
+            return "useful"
+        else:
+            print("---DECISION: GENERATION DOES NOT ADDRESS QUESTION---")
+            return "not useful"
+    else:
+        if retry_count >= max_retries:
+            print(f"---MAX RETRIES REACHED ({retry_count}), stopping loop---")
+            return "useful"  # fallback → treat as final result instead of looping forever
+        else:
+            print(f"---DECISION: GENERATION IS NOT GROUNDED, RETRY {retry_count + 1}/{max_retries}---")
+            # Increment retry count in state
+            state["retry_count"] = retry_count + 1
+            return "not supported"
+
+    """
+    Determines whether the generation is grounded in the document and answers question.
+
+    Args:
+        state (dict): The current graph state
+
+    Returns:
+        str: Decision for next node to call
+    """
+
+    print("---CHECK HALLUCINATIONS---")
+    messages = state["messages"]
+    question = messages[-1].content
+    
+    documents = state["documents"]
     
     Intermediate_message = state["Intermediate_message"]
-    llm = ChatOpenAI(model_name="gpt-4o")
+    llm = ChatOpenAI(model="gpt-4o")
     hallucination_grader = get_hallucination_chain(llm)
     score = hallucination_grader.invoke(
         {"documents": documents, "generation": Intermediate_message}

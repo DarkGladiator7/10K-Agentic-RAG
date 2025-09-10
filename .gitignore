@@ -1,0 +1,17 @@
+# Ignore all PDFs in the 10k_PDFs folder
+10k_PDFs
+data
+D:/10K-Agentic-RAG/faiss_vector_dbs
+# Ignore Python cache directories
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Optional: ignore virtual environment
+venv/
+env/
+.env
+# Optional: ignore system files
+.DS_Store
+Thumbs.db

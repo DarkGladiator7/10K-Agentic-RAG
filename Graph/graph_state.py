@@ -15,4 +15,5 @@ class GraphState(TypedDict):
     messages: Annotated[Sequence[BaseMessage], add_messages]
     Intermediate_message: str
     documents: List[str]
+    retry_count: int
     

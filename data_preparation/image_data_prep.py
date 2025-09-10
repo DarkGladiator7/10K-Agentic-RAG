@@ -7,6 +7,9 @@ import base64
 from PIL import Image
 from langchain.schema import Document
 
+from dotenv import load_dotenv
+load_dotenv()
+
 class ImageDescription:
     "This method is used to get the description of the image."
     def __init__(self,pdf_path):
@@ -118,7 +121,7 @@ class ImageDescription:
             image_path : The path of the image
             context_text: Preceding Text
         """
-        openai.api_key = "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"
+        openai.api_key = os.getenv("OPENAI_API_KEY")
         image_base64 = self.encode_image(image_path)
         
         prompt = f"""

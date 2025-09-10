@@ -152,7 +152,7 @@ def get_question_rewriter_chain(llm):
                 "human",
                 "Here is the initial question: \n\n {question} \n Formulate an improved question.",
             ),
-        ]
+        ] 
     )
 
     question_rewriter = re_write_prompt | llm | StrOutputParser()

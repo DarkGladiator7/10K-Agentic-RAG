@@ -1,0 +1,92 @@
+import os
+from fastapi.responses import StreamingResponse
+from fastapi import UploadFile, File
+from .graph_state import IngestionState
+from IngestionGraph.utils.pdf_processor import process_pdf_and_stream  # assuming you moved process_pdf_and_stream to utils
+from IngestionGraph.utils.confluence import download_all_pdfs  # your confluence downloader
+from typing import Generator
+
+# Local PDF ingestion node
+def ingest_local_pdf(state: IngestionState):
+    file_name = state.get("file_name")
+    logs = state["logs"]
+
+    if not file_name:
+        logs.append("No file_name provided for local PDF ingestion.")
+        return state
+
+    file_path = os.path.join("10k_PDFs", file_name)
+    if not os.path.exists(file_path):
+        logs.append(f"File not found: {file_path}")
+        return state
+
+    logs.append(f"Processing local PDF: {file_name}")
+
+    for update in process_pdf_and_stream(file_path):
+        logs.append(update)
+
+    state["logs"] = logs
+    return state
+
+
+# Confluence ingestion node
+def ingest_confluence(state: IngestionState):
+    logs = state.get("logs", [])
+    space_key = state.get("space_key")
+
+    if not space_key:
+        msg = "No space_key provided for Confluence ingestion."
+        print(msg)
+        logs.append(msg)
+        state["status"] = "error"
+        state["logs"] = logs
+        return state
+
+    msg = f"Downloading PDFs from Confluence space {space_key}..."
+    print(msg)
+    logs.append(msg)
+
+    pdf_files = download_all_pdfs()
+
+    if not pdf_files:
+        msg = "No PDFs found in the specified Confluence space."
+        print(msg)
+        logs.append(msg)
+        state["status"] = "no_files"
+        state["logs"] = logs
+        return state
+
+    for pdf_path in pdf_files:
+        msg = f"📥 Downloaded: {pdf_path}"
+        print(msg)
+        logs.append(msg)
+
+        for update in process_pdf_and_stream(pdf_path):
+            print(update)      #  stream to console
+            logs.append(update)
+
+    msg = "Completed Confluence ingestion."
+    print(msg)
+    logs.append(msg)
+
+    state["status"] = "success"
+    state["logs"] = logs
+    return state
+
+
+# Jira stub
+def ingest_jira(state: IngestionState):
+    ticket_id = state.get("ticket_id")
+    logs = state["logs"]
+    logs.append(f"[LOG] Pretending to ingest Jira ticket {ticket_id}")
+    state["logs"] = logs
+    return state
+
+
+# SharePoint stub
+def ingest_sharepoint(state: IngestionState):
+    file_url = state.get("file_url")
+    logs = state["logs"]
+    logs.append(f"[LOG] Pretending to ingest SharePoint file from {file_url}")
+    state["logs"] = logs
+    return state
