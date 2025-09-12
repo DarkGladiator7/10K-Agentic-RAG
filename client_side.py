@@ -1,61 +1,69 @@
 import requests
 import json
-from langchain_openai import ChatOpenAI
-from langchain_core.prompts import ChatPromptTemplate
 from dotenv import load_dotenv
 import os
+import datetime
+
 # API endpoint
 url = "http://127.0.0.1:8000/ask"  
 
-load_dotenv()
-os.environ["OPENAI_API_KEY"] = os.getenv("OPENAI_API_KEY")
-
-# Example query
-# payload = {
-#     "query": "Get Pdf files from confluence data source with space key test and ingest them"
-# }
-
-# payload = {
-#     "query": "Explain about the year on year financial performance of META from year 2023 to 2024 use Vector Store and financial web search"
-# }
-# payload = {
-#     "query": "What was PFIZER's revenue in 2022?"    
-# }
 
 payload = {
-    "query": """
-        What do you know about amazon"""
+    "query": "Show the financial performance of amazon in the last 5 years",   
 }
 
-# Send request
+# --- Formatter function ---
+def format_report(data, indent=0):
+    """Convert dict/list into a human-readable CLI report string."""
+    report_lines = []
+    space = "  " * indent
+
+    if isinstance(data, dict):
+        for key, value in data.items():
+            if isinstance(value, (dict, list)):
+                report_lines.append(f"{space}{key}:")
+                report_lines.append(format_report(value, indent + 1))
+            else:
+                report_lines.append(f"{space}{key}: {value}")
+    elif isinstance(data, list):
+        for i, item in enumerate(data, start=1):
+            report_lines.append(f"{space}- Item {i}:")
+            report_lines.append(format_report(item, indent + 1))
+    else:
+        report_lines.append(f"{space}{data}")
+
+    return "\n".join(report_lines)
+
+# --- Main code ---
 response = requests.post(url, json=payload)
 
 if response.status_code == 200:
     data = response.json()
 
-    # Convert entire JSON to string (no assumptions about structure)
-    raw_text = json.dumps(data, indent=2)
+    # Convert JSON into a clean report
+    content = format_report(data)
 
-    # Use GPT-4o to beautify response
-    llm = ChatOpenAI(model="gpt-4o")
+    folder = "responses"
+    os.makedirs(folder, exist_ok=True)  # Create folder if it doesn't exist
 
-    beautify_prompt = ChatPromptTemplate.from_messages([
-        ("system", """
-         You are an assistant that converts raw API JSON responses into a neat, human-friendly CLI report.\n"
-     "- If the response contains structured fields (e.g., request, source, file_name, etc.), present them as a human-friendly command line report.\n"
-     "- If the response contains logs (which are usually a list of steps), format them as a numbered or bulleted checklist for readability.\n"
-     "- Ensure formatting is simple and suitable for plain CLI .\n
-     "- Always maximize clarity and readability."""),
-        ("human", "Here is the raw JSON or log response:\n\n{raw_text}\n\nFormat and present it cleanly for CLI display.")
-    ])
+    # Generate filename with current date and time
+    now = datetime.datetime.now()
+    filename = now.strftime("%Y-%m-%d_%H-%M-%S") + ".md"
+    filepath = os.path.join(folder, filename)
 
-    beautify_chain = beautify_prompt | llm
-    pretty_response = beautify_chain.invoke({"raw_text": raw_text})
+    # Prepare Markdown content
+    md_content = (
+        "\n" + "="*50 + "\n"
+        "Final Response\n"
+        + "="*50 + "\n\n"
+        + content
+    )
 
-    print("\n" + "="*50)
-    print("Final Response")
-    print("="*50)
-    print(pretty_response.content)
+    # Save to file
+    with open(filepath, "w", encoding="utf-8") as f:
+        f.write(md_content)
+
+    print(f"Response saved to {filepath}")
 
 else:
     print("Error:", response.status_code, response.text)

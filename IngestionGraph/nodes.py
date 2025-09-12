@@ -12,20 +12,28 @@ def ingest_local_pdf(state: IngestionState):
     logs = state["logs"]
 
     if not file_name:
-        logs.append("No file_name provided for local PDF ingestion.")
+        msg = "No file_name provided for local PDF ingestion."
+        logs.append(msg)
+        print(msg)
         return state
 
     file_path = os.path.join("10k_PDFs", file_name)
     if not os.path.exists(file_path):
-        logs.append(f"File not found: {file_path}")
+        msg = f"File not found: {file_path}"
+        logs.append(msg)
+        print(msg)
         return state
 
-    logs.append(f"Processing local PDF: {file_name}")
+    msg = f"Processing local PDF: {file_name}"
+    logs.append(msg)
+    print(msg)
 
     for update in process_pdf_and_stream(file_path):
         logs.append(update)
+        print(update)
 
     state["logs"] = logs
+    print("Ingestion completed successfully.")
     return state
 
 
@@ -57,7 +65,7 @@ def ingest_confluence(state: IngestionState):
         return state
 
     for pdf_path in pdf_files:
-        msg = f"📥 Downloaded: {pdf_path}"
+        msg = f" Downloaded: {pdf_path}"
         print(msg)
         logs.append(msg)
 

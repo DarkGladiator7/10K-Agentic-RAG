@@ -128,8 +128,23 @@ def get_company_name(llm):
 def get_answer_quality_chain(llm_answer_grade):
     llm_answer_grader = llm_answer_grade.with_structured_output(GradeAnswer)
 
-    SYSTEM_ANSWER_GRADER = """You are a grader assessing whether an answer addresses / resolves a question \n 
-        Give a binary score 'yes' or 'no'. Yes' means that the answer resolves the question."""
+    SYSTEM_ANSWER_GRADER = """
+You are a strict but fair evaluator. Decide if the assistant’s answer resolves the user’s question.
+Output ONLY "yes" or "no".
+
+Grading Rules:
+- "yes" → The answer is correct, mostly correct, or sufficiently addresses the question (even if minor details are missing).
+- "no" → The answer is irrelevant, factually incorrect, or does not attempt to answer the question.
+
+Examples:
+Q: Show the financial performance of a Company in the last 5 years.
+A: Company’s revenue has grown steadily. 2019: $280B, 2020: $386B, 2021: $470B, 2022: $514B, 2023: $575B.
+Grade: yes
+
+Q: Show the financial performance of Company in the last 5 years.
+A: Company is a tech company that sells books and cloud services.
+Grade: no
+"""
 
     answer_prompt = ChatPromptTemplate.from_messages(
         [
